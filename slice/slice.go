@@ -27,7 +27,7 @@ func (s *Slice[T]) Cap() int {
 }
 
 func (s *Slice[T]) Get(index int) (T, error) {
-	if index > s.last {
+	if index < 0 || index > s.last {
 		var res T
 		return res, ErrOutOfRange
 	}
@@ -43,7 +43,7 @@ func (s *Slice[T]) MustGet(index int) T {
 }
 
 func (s *Slice[T]) Set(index int, value T) error {
-	if index > s.last {
+	if index < 0 || index > s.last {
 		return ErrOutOfRange
 	}
 	s.arr[index] = value
@@ -61,7 +61,8 @@ func (s *Slice[T]) MustSet(index int, value T) {
 func (s *Slice[T]) PushBack(items ...T) {
 	remaining := s.Cap() - s.last - 1
 	if len(items) > remaining {
-		n := newWithCopy(s.arr, items...)
+		// skip uninitialized values when passing the slice
+		n := newWithCopy(s.arr[:s.last+1], items...)
 		s.arr = n.arr
 		s.last = n.last
 		return
@@ -78,7 +79,7 @@ func (s *Slice[T]) PushBack(items ...T) {
 func (s *Slice[T]) PushFront(items ...T) {
 	remaining := s.Cap() - s.last - 1
 	if len(items) > remaining {
-		n := newWithCopy(items, s.arr...)
+		n := newWithCopy(items, s.arr[:s.last+1]...)
 		s.arr = n.arr
 		s.last = n.last
 		return
@@ -152,6 +153,9 @@ func newWithCopy[T any](source []T, items ...T) *Slice[T] {
 }
 
 func optimalCap(srcLen, itemsLen int) int {
+	if srcLen+itemsLen == 0 {
+		return 0
+	}
 	res := 1
 	for res <= (srcLen + itemsLen) {
 		res *= 2
